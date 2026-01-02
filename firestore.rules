@@ -1,0 +1,34 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // User Profiles
+    match /users/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // NGOs
+    match /ngos/{ngoId} {
+      allow read: if true; // Public can see NGO list (transparency)
+      allow write: if request.auth != null && request.auth.uid == ngoId; // Only the NGO itself can edit profile
+    }
+    
+    // Issues
+    match /issues/{issueId} {
+      allow read: if true; // Public dashboard
+      allow create: if request.auth != null; // Must be logged in to report
+      allow update: if request.auth != null && (
+        resource.data.reporterId == request.auth.uid || // Reporter can update
+        // Check if user is an NGO (simple check, ideally check Claims or NGO collection)
+        exists(/databases/$(database)/documents/ngos/$(request.auth.uid))
+      );
+    }
+    
+    // Notifications (Matches)
+    match /notifications/{notifId} {
+      allow read: if request.auth != null && resource.data.ngoId == request.auth.uid;
+      allow write: if false; // Only Cloud Functions can write
+    }
+  }
+}
